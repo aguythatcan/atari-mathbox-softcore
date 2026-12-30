@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Math Box Tunnel Runner</title>
+<meta name="claude:search" content="A tunnel runner arcade game drawn in green and red vector lines. You roll the tunnel left and right to line up gaps in oncoming walls. Its rotation and perspective math runs on an emulated Atari Math Box microcode.">
+<style>
+:root{--bg:#e9ecea;--ink:#17211d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#050807;--ink:#cfe9dc;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#050807;--ink:#cfe9dc;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-monospace,monospace;display:grid;justify-items:center;padding:12px}
+canvas{width:min(100%,560px,80vh);aspect-ratio:1;background:#000;touch-action:none;border-radius:12px}
+p{max-width:560px;margin:8px 0}
+</style></head><body>
+<canvas id="c" width="600" height="600" tabindex="0" aria-label="Tunnel runner game"></canvas>
+<p>Hold ← → (or A D, or either half of the screen) to roll. Get the gap in each red wall to the bottom. Space or tap starts.</p>
+<p id="s"></p>
+<script>
+const JT="00 02 04 06 08 0A 0C 0E 10 12 14 16 18 1A 1C 1E 20 2E 35 28 2B 22 23 24 25 26 27 3F 42 48 4F 5A".split(" ").map(h=>parseInt(h,16));
+const UC=(`0FF0C000E5 20010000DD 0FF08000E5 20014000DD 0FF0C022E5 20010022DD 0FF08022E5 20014022DD
+0FF0C044E5 20010044DD 0FF08044E5 20014044DD 0FF0C066E5 20010066DD 0FF08066E5 20014066DD
+0FF0C088E5 20010088DD 0FF08088E5 20014088DD 0FF0C0AAE5 200100AADD 0FF080AAE5 200140AADD
+0FF0C0CCE5 200100CCDD 0FF080CCE5 200140CCDD 0FF0C0EEE5 200100EEDD 0FF080EEE5 200140EEDD
+0FF08110E5 20014110DD 200180105C 200180125C 200180005C 200180025C 200180085C 2001800A5C
+00008180DC 05C381A2DC 200180165C 000081A0DC 07038182DC 200180165C 00008180DC 05C381A8DC
+00008116DC 00008182DC 05C381AADC 00008316C9 00008104C1 00008182DC 05C381A8DC 00008136DC
+00008180DC 05C381AADC 00008136C1 00008126C1 000081B2DC 07038190DC 200180165C 041A80005C
+20018360D5 200180005C 00008140DF 0459828C49 00108154DD 047982AE49 00108154DD 200180145C
+0000810CDC 04BA8308C9 00008310D5 0000812EDC 04EA832AC9 00008332D5 200180105C 052A831249
+000081D2DC 054281F0DC 000081D0DC 000081F2DC 0000817FDC 0000817EC1 000081615B 000081615B
+000081615B 2001817CC1 0A50C1E0DF 25A181FEDD 00008140DF 060A80185C 00008398D5 00108154F5
+063A801A5C 000083BAD5 00108154F5 0000801A1C 00008160DF 00F580005F 068E80005F 16928178C1
+1000816043 0666A9611B 007580005F 06B691611B 00008160DA 06F780145C 00008376D5 000480005F
+00008140DF 074A801A5C 000083BAD5 00108154F5 077A80185C 00008398D5 00108154F5 079880185C
+00048160DF 0000801A1C 00008160DF 007580005F 07C699619B 00F580005F 000099619B 082C837849
+00008378C9 001080001E 07E680005F 00008160DA 086780145C 00008376D5 000480005F`).trim().split(/\s+/).map(h=>BigInt("0x"+h));
+// JS port of MathBoxSim (mathbox_asm.py)
+const ram=new Array(16).fill(0);let q=0,res=0,fc=0,din=0,cycles=0;
+const W=UC.map(w=>{const f=(s,m)=>Number((w>>BigInt(s))&BigInt(m));return[f(0,511),f(9,15),f(13,15),f(17,3),f(19,7),f(22,3),f(24,15),f(28,255),f(36,1),f(37,1)]});
+function run(cmd,data=0){din=data&255;let pc=JT[cmd],sp=0,lc=0;const st=[0,0,0,0];
+for(let n=0;n<1000;n++){const[i,a,b,cm,sm,dm,op,imm,fw,rw]=W[pc];cycles++;
+const dst=i>>6,alu=(i>>3)&7,src=i&7,D=[din,din<<8,imm,imm<<8][dm],ad=ram[a],bd=ram[b];
+const[r,s]=[[ad,q],[ad,bd],[0,q],[0,bd],[0,ad],[D,ad],[D,q],[D,0]][src];
+const ci=[0,1,fc,1-fc][cm];let f,co=0;
+if(alu<3){const x=alu==1?~r&65535:r,y=alu==2?~s&65535:s,t=x+y+ci;f=t&65535;co=t>>16}
+else f=[r|s,r&s,~r&s,r^s,~(r^s)][alu-3]&65535;
+const z=f==0,neg=f>>15,q0=q&1,q15=q>>15;let rl=0,rm=0,ql=0,qm=0;
+if(sm==1){rm=neg;qm=f&1}else if(sm==2)qm=f&1;else if(sm==3)rl=q15;else if(sm==4){rl=q15;ql=1}
+else if(sm==5){rm=fc;qm=f&1}else if(sm==6)rl=ql=fc;else if(sm==7)rl=rm=ql=qm=1;
+const out=dst==2?ad:f;
+if(dst==0)q=f;else if(dst==2||dst==3)ram[b]=f;
+else if(dst==4){ram[b]=(rm<<15)|(f>>1);q=(qm<<15)|(q>>1)}else if(dst==5)ram[b]=(rm<<15)|(f>>1);
+else if(dst==6){ram[b]=((f<<1)&65535)|rl;q=((q<<1)&65535)|ql}else if(dst==7)ram[b]=((f<<1)&65535)|rl;
+if(fw)fc=co;if(rw)res=out;
+let j=false;
+if(op==1)return res;else if(op==2)j=true;else if(op==3){st[sp]=pc+1;sp=(sp+1)&3;j=true}
+else if(op==4){sp=(sp-1)&3;pc=st[sp];continue}else if(op==5)lc=imm&31;
+else if(op==6){if(lc){lc--;j=true}}else if(op>6)j=[z,!z,neg,!neg,co,!co,q0,!q0,fc][op-7];
+pc=j?imm:(pc+1)&255}
+throw Error("math box timeout")}
+const s16=v=>v&32768?v-65536:v;
+function load(n,v){v=Math.round(v)&65535;run(n*2,v&255);run(n*2+1,v>>8)}
+// Rotate (x,y) by the roll angle with command 0x11, read back with 0x15/0x16
+function rotate(x,y,a){load(0,Math.cos(a)*256);load(1,Math.sin(a)*256);load(2,0);load(3,0);load(4,x*256);load(5,y*256);run(17);return[s16(run(21))/256,s16(run(22))/256]}
+// Perspective: v/z with command 0x14
+function divide(v,z){load(0,v*256);load(1,z*256);return s16(run(20))/256}
+
+const c=document.getElementById("c"),g=c.getContext("2d"),info=document.getElementById("s");
+const STEP=Math.PI/4;let walls,roll,dist,score,speed,state="title",best=0,safe,left=0,right=0,last=0;
+try{best=+localStorage.getItem("best")||0}catch(e){}
+function wall(z){safe=(safe+[-2,-1,1,2][Math.random()*4|0]+8)%8;const open=[safe];if(score<8)open.push((safe+1)%8);return{z,open}}
+function reset(){roll=0;dist=0;score=0;speed=2.2;safe=2;walls=[];for(let i=0;i<3;i++)walls.push(wall(5+i*3))}
+reset();
+function start(){if(state!="play"){reset();state="play"}}
+function step(dt){roll+=(right-left)*3.2*dt;dist+=speed*dt;
+ for(const w of walls){const old=w.z;w.z-=speed*dt;
+  if(old>1&&w.z<=1){const under=((Math.round((Math.PI/2-roll)/STEP)%8)+8)%8;
+   if(w.open.includes(under)){score++;speed=Math.min(5,speed+.1)}
+   else{state="over";w.z=1;best=Math.max(best,score);try{localStorage.setItem("best",best)}catch(e){}return}}}
+ if(walls[0].z<.6){walls.shift();walls.push(wall(walls[walls.length-1].z+3))}}
+function draw(){cycles=0;
+ const v=[];for(let k=0;k<8;k++)v.push(rotate(Math.cos((k+.5)*STEP),Math.sin((k+.5)*STEP),roll));
+ const ring=z=>v.map(([x,y])=>[300+divide(x,z)*270,300+divide(y,z)*270]);
+ const path=(p,close)=>{g.beginPath();p.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));if(close)g.closePath()};
+ g.fillStyle="#000";g.fillRect(0,0,600,600);g.lineWidth=2;
+ const zs=[];for(let z=8-dist%1;z>.7;z-=1)zs.push(z);
+ let prev=null;
+ for(const z of zs){const p=ring(z);g.strokeStyle=`rgba(70,255,150,${Math.min(1,1.2-z/9)})`;path(p,1);g.stroke();
+  if(prev)p.forEach((a,i)=>{path([prev[i],a]);g.stroke()});prev=p}
+ for(const w of [...walls].reverse()){if(w.z>8)continue;const p=ring(w.z),in_=ring(w.z*2.5);
+  g.strokeStyle="#ff4d5e";g.fillStyle="rgba(255,40,70,.35)";
+  for(let k=0;k<8;k++)if(!w.open.includes(k)){const a=(k+7)%8;path([p[a],p[k],in_[k],in_[a]],1);g.fill();g.stroke()}}
+ g.strokeStyle="#ffe66b";g.lineWidth=3;path([[275,555],[300,515],[325,555],[300,542]],1);g.stroke();
+ g.fillStyle="#cfffe4";g.font="20px ui-monospace,monospace";g.textAlign="left";g.fillText("Score "+score,16,30);
+ g.textAlign="right";g.fillText("Best "+best,584,30);g.textAlign="center";
+ if(state!="play"){g.font="32px ui-monospace,monospace";g.fillText(state=="title"?"Tunnel Runner":"Crashed",300,270);g.font="18px ui-monospace,monospace";g.fillText("Space or tap to start",300,310)}
+}
+let n=0;
+function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(state=="play")step(dt);draw();
+ if(n++%20==0)info.textContent="Math Box cycles this frame: "+cycles.toLocaleString();requestAnimationFrame(frame)}
+const key=(e,d)=>{const k=e.key.toLowerCase();if(k=="arrowleft"||k=="a"){left=d;e.preventDefault()}if(k=="arrowright"||k=="d"){right=d;e.preventDefault()}if(d&&k==" "){start();e.preventDefault()}};
+onkeydown=e=>key(e,1);onkeyup=e=>key(e,0);
+c.onpointerdown=e=>{c.focus();if(state!="play")return start();const r=c.getBoundingClientRect();e.clientX<r.left+r.width/2?left=1:right=1};
+onpointerup=onpointercancel=onblur=()=>left=right=0;
+requestAnimationFrame(frame);
+</script></body></html>
