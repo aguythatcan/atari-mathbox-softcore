@@ -2,7 +2,7 @@
 
 ## Tunnel runner
 
-`tunnel-runner.html` is a small browser game. Download it and open it, no build needed.
+`html-tunnel-runner-demo.html` is a small browser game. Download it and open it, no build needed.
 
 Hold the left or right arrow (or A/D, or either half of the screen) to roll the tunnel
 and line up the gap in each wall with your ship. Space or tap starts.
