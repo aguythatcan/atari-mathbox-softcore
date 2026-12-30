@@ -1,0 +1,280 @@
+; ============================================================================
+; Atari Math Box Microcode (256 x 38-bit control store)
+; ============================================================================
+; Register Map (Am2901 16x16-bit Dual-Port RAM):
+;   R0 : A (cos / operand 0)       R8  : X' (transformed X)
+;   R1 : B (sin / operand 1)       R9  : Y' (transformed Y)
+;   R2 : E (translate X)           R10 : SIGN / clip flags
+;   R3 : F (translate Y)           R11 : SUB_OUT (mul/div result)
+;   R4 : X (coord X)               R12 : ARG0 (multiplicand / divisor)
+;   R5 : Y (coord Y)               R13 : ARG1 (multiplier / dividend)
+;   R6 : X1 / Z                    R14 : TMP0
+;   R7 : Y1 / W                    R15 : TMP1
+; ============================================================================
+
+.cmd 0x00 cmd_r0_lo
+.cmd 0x01 cmd_r0_hi
+.cmd 0x02 cmd_r1_lo
+.cmd 0x03 cmd_r1_hi
+.cmd 0x04 cmd_r2_lo
+.cmd 0x05 cmd_r2_hi
+.cmd 0x06 cmd_r3_lo
+.cmd 0x07 cmd_r3_hi
+.cmd 0x08 cmd_r4_lo
+.cmd 0x09 cmd_r4_hi
+.cmd 0x0A cmd_r5_lo
+.cmd 0x0B cmd_r5_hi
+.cmd 0x0C cmd_r6_lo
+.cmd 0x0D cmd_r6_hi
+.cmd 0x0E cmd_r7_lo
+.cmd 0x0F cmd_r7_hi
+.cmd 0x10 cmd_r8_hi
+.cmd 0x11 cmd_rot_proj
+.cmd 0x12 cmd_rot_y_proj
+.cmd 0x13 cmd_mul88
+.cmd 0x14 cmd_div88
+.cmd 0x15 cmd_read_r8
+.cmd 0x16 cmd_read_r9
+.cmd 0x17 cmd_read_r0
+.cmd 0x18 cmd_read_r1
+.cmd 0x19 cmd_read_r4
+.cmd 0x1A cmd_read_r5
+.cmd 0x1B cmd_abs_r0
+.cmd 0x1C cmd_clip
+.cmd 0x1D cmd_vec_delta
+.cmd 0x1E cmd_hypot
+.cmd 0x1F cmd_selftest
+
+; --- Register Low/High Byte Loads (0x00 .. 0x10) ---
+cmd_r0_lo:
+    src=DA alu=AND dmux=IMM_HI imm=0xFF a=R0 b=R0 dest=RAMF
+    src=DA alu=OR  dmux=DIN_LO a=R0 b=R0 dest=RAMF res_we=1 seq=DONE
+cmd_r0_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R0 b=R0 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R0 b=R0 dest=RAMF res_we=1 seq=DONE
+
+cmd_r1_lo:
+    src=DA alu=AND dmux=IMM_HI imm=0xFF a=R1 b=R1 dest=RAMF
+    src=DA alu=OR  dmux=DIN_LO a=R1 b=R1 dest=RAMF res_we=1 seq=DONE
+cmd_r1_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R1 b=R1 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R1 b=R1 dest=RAMF res_we=1 seq=DONE
+
+cmd_r2_lo:
+    src=DA alu=AND dmux=IMM_HI imm=0xFF a=R2 b=R2 dest=RAMF
+    src=DA alu=OR  dmux=DIN_LO a=R2 b=R2 dest=RAMF res_we=1 seq=DONE
+cmd_r2_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R2 b=R2 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R2 b=R2 dest=RAMF res_we=1 seq=DONE
+
+cmd_r3_lo:
+    src=DA alu=AND dmux=IMM_HI imm=0xFF a=R3 b=R3 dest=RAMF
+    src=DA alu=OR  dmux=DIN_LO a=R3 b=R3 dest=RAMF res_we=1 seq=DONE
+cmd_r3_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R3 b=R3 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R3 b=R3 dest=RAMF res_we=1 seq=DONE
+
+cmd_r4_lo:
+    src=DA alu=AND dmux=IMM_HI imm=0xFF a=R4 b=R4 dest=RAMF
+    src=DA alu=OR  dmux=DIN_LO a=R4 b=R4 dest=RAMF res_we=1 seq=DONE
+cmd_r4_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R4 b=R4 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R4 b=R4 dest=RAMF res_we=1 seq=DONE
+
+cmd_r5_lo:
+    src=DA alu=AND dmux=IMM_HI imm=0xFF a=R5 b=R5 dest=RAMF
+    src=DA alu=OR  dmux=DIN_LO a=R5 b=R5 dest=RAMF res_we=1 seq=DONE
+cmd_r5_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R5 b=R5 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R5 b=R5 dest=RAMF res_we=1 seq=DONE
+
+cmd_r6_lo:
+    src=DA alu=AND dmux=IMM_HI imm=0xFF a=R6 b=R6 dest=RAMF
+    src=DA alu=OR  dmux=DIN_LO a=R6 b=R6 dest=RAMF res_we=1 seq=DONE
+cmd_r6_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R6 b=R6 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R6 b=R6 dest=RAMF res_we=1 seq=DONE
+
+cmd_r7_lo:
+    src=DA alu=AND dmux=IMM_HI imm=0xFF a=R7 b=R7 dest=RAMF
+    src=DA alu=OR  dmux=DIN_LO a=R7 b=R7 dest=RAMF res_we=1 seq=DONE
+cmd_r7_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R7 b=R7 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R7 b=R7 dest=RAMF res_we=1 seq=DONE
+
+cmd_r8_hi:
+    src=DA alu=AND dmux=IMM_LO imm=0xFF a=R8 b=R8 dest=RAMF
+    src=DA alu=OR  dmux=DIN_HI a=R8 b=R8 dest=RAMF res_we=1 seq=DONE
+
+; --- Readback Commands (0x15 .. 0x1A) ---
+cmd_read_r8:
+    src=ZA alu=OR a=R8 dest=NOP res_we=1 seq=DONE
+cmd_read_r9:
+    src=ZA alu=OR a=R9 dest=NOP res_we=1 seq=DONE
+cmd_read_r0:
+    src=ZA alu=OR a=R0 dest=NOP res_we=1 seq=DONE
+cmd_read_r1:
+    src=ZA alu=OR a=R1 dest=NOP res_we=1 seq=DONE
+cmd_read_r4:
+    src=ZA alu=OR a=R4 dest=NOP res_we=1 seq=DONE
+cmd_read_r5:
+    src=ZA alu=OR a=R5 dest=NOP res_we=1 seq=DONE
+
+; --- 0x13: 8.8 Fixed-Point Signed Multiply (R0 * R1 -> R11, mb_result) ---
+cmd_mul88:
+    src=ZA alu=OR a=R0 b=R12 dest=RAMF
+    src=ZA alu=OR a=R1 b=R13 dest=RAMF seq=CALL target=sub_mul88
+    src=ZA alu=OR a=R11 dest=NOP res_we=1 seq=DONE
+
+; --- 0x14: 8.8 Fixed-Point Signed Divide ((R0 << 8) / R1 -> R11, mb_result) ---
+cmd_div88:
+    src=ZA alu=OR a=R0 b=R13 dest=RAMF
+    src=ZA alu=OR a=R1 b=R12 dest=RAMF seq=CALL target=sub_div88
+    src=ZA alu=OR a=R11 dest=NOP res_we=1 seq=DONE
+
+; --- 0x11: 2D Rotate & Perspective Project ---
+; Computes X' = (A*X - B*Y)>>8 + E -> R8
+;          Y' = (B*X + A*Y)>>8 + F -> R9
+;          result = (Y' << 8) / X'
+cmd_rot_proj:
+    src=ZA alu=OR a=R0 b=R12 dest=RAMF
+    src=ZA alu=OR a=R4 b=R13 dest=RAMF seq=CALL target=sub_mul88
+    src=ZA alu=OR a=R11 b=R8 dest=RAMF
+    src=ZA alu=OR a=R1 b=R12 dest=RAMF
+    src=ZA alu=OR a=R5 b=R13 dest=RAMF seq=CALL target=sub_mul88
+    src=AB alu=SUBR a=R11 b=R8 cin=1 dest=RAMF
+    src=AB alu=ADD a=R2 b=R8 cin=0 dest=RAMF
+
+; --- 0x12: Partial Rotate & Project (Y' = (B*X + A*Y)>>8 + F, result = Y'/X') ---
+cmd_rot_y_proj:
+    src=ZA alu=OR a=R1 b=R12 dest=RAMF
+    src=ZA alu=OR a=R4 b=R13 dest=RAMF seq=CALL target=sub_mul88
+    src=ZA alu=OR a=R11 b=R9 dest=RAMF
+    src=ZA alu=OR a=R0 b=R12 dest=RAMF
+    src=ZA alu=OR a=R5 b=R13 dest=RAMF seq=CALL target=sub_mul88
+    src=AB alu=ADD a=R11 b=R9 cin=0 dest=RAMF
+    src=AB alu=ADD a=R3 b=R9 cin=0 dest=RAMF
+    src=ZA alu=OR a=R9 b=R13 dest=RAMF
+    src=ZA alu=OR a=R8 b=R12 dest=RAMF seq=CALL target=sub_div88
+    src=ZA alu=OR a=R11 dest=NOP res_we=1 seq=DONE
+
+; --- 0x1B: Signed Absolute Value (|R0| -> mb_result) ---
+cmd_abs_r0:
+    src=ZA alu=OR a=R0 dest=NOP seq=JPOS target=abs_pos
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R0 b=R11 cin=1 dest=RAMF res_we=1 seq=DONE
+abs_pos:
+    src=ZA alu=OR a=R0 dest=NOP res_we=1 seq=DONE
+
+; --- 0x1C: Point Clip / Window Test (checks |R4| <= R6 and |R5| <= R7, 0=inside, 1=outside) ---
+cmd_clip:
+    src=DZ alu=OR dmux=IMM_LO imm=0 b=R10 dest=RAMF
+    src=AB alu=SUBR a=R6 b=R4 cin=1 dest=NOP seq=JNEG target=clip_chk_y
+    src=DA alu=OR dmux=IMM_LO imm=1 a=R10 b=R10 dest=RAMF
+clip_chk_y:
+    src=AB alu=SUBR a=R7 b=R5 cin=1 dest=NOP seq=JNEG target=clip_done
+    src=DA alu=OR dmux=IMM_LO imm=1 a=R10 b=R10 dest=RAMF
+clip_done:
+    src=ZA alu=OR a=R10 dest=NOP res_we=1 seq=DONE
+
+; --- 0x1D: 2D Vector Delta (R8 = |R6 - R4|, R9 = |R7 - R5|) ---
+cmd_vec_delta:
+    src=ZA alu=OR a=R6 b=R8 dest=RAMF
+    src=AB alu=SUBR a=R4 b=R8 cin=1 dest=RAMF seq=JPOS target=vd_y
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R8 b=R8 cin=1 dest=RAMF
+vd_y:
+    src=ZA alu=OR a=R7 b=R9 dest=RAMF
+    src=AB alu=SUBR a=R5 b=R9 cin=1 dest=RAMF seq=JPOS target=vd_done
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R9 b=R9 cin=1 dest=RAMF
+vd_done:
+    src=ZA alu=OR a=R8 dest=NOP res_we=1 seq=DONE
+
+; --- 0x1E: Battlezone Hypotenuse Approximation: max(R8,R9) + 3/8 * min(R8,R9) ---
+cmd_hypot:
+    src=AB alu=SUBR a=R9 b=R8 cin=1 dest=NOP seq=JPOS target=hyp_r8_max
+    src=ZA alu=OR a=R9 b=R14 dest=RAMF
+    src=ZA alu=OR a=R8 b=R15 dest=RAMF seq=JMP target=hyp_calc
+hyp_r8_max:
+    src=ZA alu=OR a=R8 b=R14 dest=RAMF
+    src=ZA alu=OR a=R9 b=R15 dest=RAMF
+hyp_calc:
+    ; R11 = R15 + 2*R15 = 3 * min
+    src=ZA alu=OR a=R15 b=R11 dest=RAMU shift=0
+    src=AB alu=ADD a=R15 b=R11 cin=0 dest=RAMF
+    ; R11 = R11 >> 3 (unsigned)
+    src=ZB alu=OR b=R11 dest=RAMD shift=0
+    src=ZB alu=OR b=R11 dest=RAMD shift=0
+    src=ZB alu=OR b=R11 dest=RAMD shift=0
+    ; result = max + (3*min)/8
+    src=AB alu=ADD a=R14 b=R11 cin=0 dest=RAMF res_we=1 seq=DONE
+
+; --- 0x1F: Self-Test Signature (returns 0xA55A) ---
+cmd_selftest:
+    src=DZ alu=OR dmux=IMM_HI imm=0xA5 b=R15 dest=RAMF
+    src=DA alu=OR dmux=IMM_LO imm=0x5A a=R15 b=R15 dest=RAMF res_we=1 seq=DONE
+
+; ============================================================================
+; Subroutine: sub_mul88 (R12 * R13 >> 8 -> R11)
+; ============================================================================
+sub_mul88:
+    src=DZ alu=OR dmux=IMM_LO imm=0 b=R10 dest=RAMF
+    src=ZA alu=OR a=R12 dest=NOP seq=JPOS target=mul_chk_r13
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R12 b=R12 cin=1 dest=RAMF
+    src=DA alu=EXOR dmux=IMM_LO imm=1 a=R10 b=R10 dest=RAMF
+mul_chk_r13:
+    src=ZA alu=OR a=R13 dest=NOP seq=JPOS target=mul_init
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R13 b=R13 cin=1 dest=RAMF
+    src=DA alu=EXOR dmux=IMM_LO imm=1 a=R10 b=R10 dest=RAMF
+mul_init:
+    src=ZA alu=OR a=R13 dest=QREG
+    src=DZ alu=OR dmux=IMM_LO imm=0 b=R11 dest=RAMF
+    seq=LOAD_LC target=15
+mul_loop:
+    seq=JNQ0 target=mul_skip_add
+    src=AB alu=ADD a=R12 b=R11 cin=0 dest=RAMF flag_we=1 seq=JMP target=mul_shift
+mul_skip_add:
+    src=ZB alu=ADD b=R11 cin=0 dest=NOP flag_we=1
+mul_shift:
+    src=ZB alu=OR b=R11 dest=RAMQD shift=SR_FLGC seq=DJNZ target=mul_loop
+    seq=LOAD_LC target=7
+mul_sh8:
+    src=ZB alu=OR b=R11 dest=RAMQD shift=LSR seq=DJNZ target=mul_sh8
+    src=ZQ alu=OR b=R11 dest=RAMF
+    src=ZA alu=OR a=R10 dest=NOP seq=JZ target=mul_ret
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R11 b=R11 cin=1 dest=RAMF
+mul_ret:
+    seq=RET
+
+; ============================================================================
+; Subroutine: sub_div88 ((R13 << 8) / R12 -> R11)
+; ============================================================================
+sub_div88:
+    src=DZ alu=OR dmux=IMM_LO imm=0 b=R10 dest=RAMF
+    src=ZA alu=OR a=R13 dest=NOP seq=JPOS target=div_chk_den
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R13 b=R13 cin=1 dest=RAMF
+    src=DA alu=EXOR dmux=IMM_LO imm=1 a=R10 b=R10 dest=RAMF
+div_chk_den:
+    src=ZA alu=OR a=R12 dest=NOP seq=JPOS target=div_chk_zero
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R12 b=R12 cin=1 dest=RAMF
+    src=DA alu=EXOR dmux=IMM_LO imm=1 a=R10 b=R10 dest=RAMF
+div_chk_zero:
+    src=ZA alu=OR a=R12 dest=NOP seq=JNZ target=div_prep
+    src=DZ alu=OR dmux=IMM_LO imm=0 b=R11 dest=RAMF seq=RET
+div_prep:
+    src=ZA alu=OR a=R13 dest=QREG
+    src=DZ alu=OR dmux=IMM_LO imm=0 b=R11 dest=RAMF
+    seq=LOAD_LC target=7
+div_shl8:
+    src=ZB alu=OR b=R11 dest=RAMQU shift=SL0 seq=DJNZ target=div_shl8
+    seq=LOAD_LC target=15
+div_loop:
+    src=ZB alu=OR b=R11 dest=RAMQU shift=SL0
+    src=AB alu=SUBR a=R12 b=R11 cin=1 dest=NOP seq=JNC target=div_next
+    src=AB alu=SUBR a=R12 b=R11 cin=1 dest=RAMF
+    src=DQ alu=OR dmux=IMM_LO imm=1 dest=QREG
+div_next:
+    seq=DJNZ target=div_loop
+    src=ZQ alu=OR b=R11 dest=RAMF
+    src=ZA alu=OR a=R10 dest=NOP seq=JZ target=div_ret
+    src=DA alu=SUBS dmux=IMM_LO imm=0 a=R11 b=R11 cin=1 dest=RAMF
+div_ret:
+    seq=RET
