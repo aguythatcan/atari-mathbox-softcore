@@ -1,5 +1,10 @@
 # Atari Math Box Softcore (Am2901 Bit-Slice)
 
+# Screenshot from HTML Demo:
+
+<img width="594" height="671" alt="image" src="https://github.com/user-attachments/assets/9bf049ad-a10c-44f5-b63d-63f81869682a" />
+
+
 A synthesizable Verilog softcore of the **Atari Math Box** coprocessor (used in *Battlezone*, *Red Baron*, and *Tempest*), built around four cascaded **Am2901** 4-bit bit-slice ALUs, a microprogram sequencer, and a `256 x 38-bit` microcode control store.
 
 > **Note on Microcode:** The microcode in `microcode/mathbox.uasm` is a **clean-room implementation** of the Atari Math Box operations (`0x00`–`0x1F`), not a bit-for-bit dump of the original Atari `036175`–`036180` bipolar PROMs.
