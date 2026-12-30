@@ -67,6 +67,7 @@ iverilog -g2012 -Wall -o sim/tb_mathbox.vvp rtl/am2901.v rtl/am2901_16bit.v rtl/
 - Reference `AM2901` (VHDL) and `am2900-verilog` (Verilog) open-source implementations consulted during design.
 - Atari *Battlezone* / *Tempest* Math Box hardware documentation and MAME `mathbox.cpp` architectural references.
 - Made in Antigravity
+- Demo made in Claude
 
 ## License
 
