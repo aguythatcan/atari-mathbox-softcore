@@ -5,3 +5,18 @@ __pycache__/
 *.pyo
 .DS_Store
 Thumbs.db
+
+# Quartus / MiSTer build outputs
+output_files/
+db/
+incremental_db/
+*.rbf
+*.sof
+*.rpt
+*.summary
+*.smsg
+*.done
+*.jdi
+*.pin
+*.qws
+sys/build_id.v

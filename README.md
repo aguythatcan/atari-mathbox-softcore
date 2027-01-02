@@ -1,10 +1,5 @@
 # Atari Math Box Softcore (Am2901 Bit-Slice)
 
-# Screenshot from HTML Demo:
-
-<img width="594" height="671" alt="image" src="https://github.com/user-attachments/assets/9bf049ad-a10c-44f5-b63d-63f81869682a" />
-
-
 A synthesizable Verilog softcore of the **Atari Math Box** coprocessor (used in *Battlezone*, *Red Baron*, and *Tempest*), built around four cascaded **Am2901** 4-bit bit-slice ALUs, a microprogram sequencer, and a `256 x 38-bit` microcode control store.
 
 > **Note on Microcode:** The microcode in `microcode/mathbox.uasm` is a **clean-room implementation** of the Atari Math Box operations (`0x00`–`0x1F`), not a bit-for-bit dump of the original Atari `036175`–`036180` bipolar PROMs.
@@ -17,6 +12,7 @@ A synthesizable Verilog softcore of the **Atari Math Box** coprocessor (used in 
   - `mathbox_sequencer.v` — 8-bit microprogram counter, 4-level subroutine stack, 5-bit loop counter, and conditional branch logic.
   - `mathbox_rom.v` — `32 x 8-bit` command jump table + `256 x 38-bit` microcode PROM.
   - `mathbox_top.v` — Top-level softcore with 6502-compatible memory-mapped bus interface.
+  - `mathbox_mister_test.v` — On-chip 7-test hardware runner and 640x480@60Hz VGA status bar generator for MiSTer FPGA.
 - `microcode/`
   - `mathbox.uasm` — Clean-room microcode implementing all 32 Math Box commands (`0x00`–`0x1F`).
   - `mathbox_asm.py` — Microcode assembler + cycle-accurate Python hardware simulator.
@@ -24,6 +20,9 @@ A synthesizable Verilog softcore of the **Atari Math Box** coprocessor (used in 
 - `sim/`
   - `tb_am2901.v` — Unit testbench for the 16-bit Am2901 core.
   - `tb_mathbox.v` — System testbench for `mathbox_top` over the 6502 bus.
+  - `tb_mister_test.v` — Testbench verifying the MiSTer 7-test runner and green status bars.
+- `sys/` — Official MiSTer FPGA (`Template_MiSTer`) framework files for DE10-Nano (Cyclone V).
+- `MathBox.qpf`, `MathBox.qsf`, `MathBox.sdc`, `MathBox.sv`, `files.qip` — Quartus Prime 17.0.x project & MiSTer `emu` top-level.
 
 ## 6502 Memory Map (`mathbox_top`)
 
@@ -50,6 +49,22 @@ Relative to the Math Box base address (e.g., `0x6000` in *Battlezone* / *Tempest
 - `0x1E`: **Battlezone Hypotenuse Approximation** — $\max(R8, R9) + \frac{3}{8}\min(R8, R9)$.
 - `0x1F`: **Self-Test Signature** — returns `0xA55A`.
 
+## Building for MiSTer FPGA (DE10-Nano)
+
+With Intel Quartus Prime Lite 17.0.x (Cyclone V support) on your `PATH`:
+
+```sh
+quartus_sh --flow compile MathBox
+```
+
+This produces `output_files/MathBox.rbf`. Copy it to `/media/fat/_Other/` on your MiSTer and load it via OSD or:
+
+```sh
+echo load_core /media/fat/_Other/MathBox.rbf > /dev/MiSTer_cmd
+```
+
+On boot, the core runs all 7 Math Box self-tests over the 6502 bus interface and displays **7 green bars** on HDMI/VGA when every test passes (red = failed, yellow = running).
+
 ## Running Tests
 
 Using `make` (with Python 3 and Icarus Verilog):
@@ -71,8 +86,6 @@ iverilog -g2012 -Wall -o sim/tb_mathbox.vvp rtl/am2901.v rtl/am2901_16bit.v rtl/
 - AMD Am2901 Four-Bit Bipolar Microprocessor Slice datasheet & architecture.
 - Reference `AM2901` (VHDL) and `am2900-verilog` (Verilog) open-source implementations consulted during design.
 - Atari *Battlezone* / *Tempest* Math Box hardware documentation and MAME `mathbox.cpp` architectural references.
-- Made in Antigravity
-- Demo made in Claude
 
 ## License
 
